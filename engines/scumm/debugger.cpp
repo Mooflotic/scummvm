@@ -111,6 +111,8 @@ ScummDebugger::ScummDebugger(ScummEngine *s)
 #endif
 
 	registerCmd("resetcursors",    WRAP_METHOD(ScummDebugger, Cmd_ResetCursors));
+
+	registerCmd("dumphd",    WRAP_METHOD(ScummDebugger, Cmd_DumpHD));
 }
 
 void ScummDebugger::preEnter() {
@@ -1412,6 +1414,32 @@ bool ScummDebugger::Cmd_ResetCursors(int argc, const char **argv) {
 	_vm->resetCursors();
 	detach();
 	return false;
+}
+
+bool ScummDebugger::Cmd_DumpHD(int argc, const char **argv) {
+	// Stage 1 HD dump: write the room background as an indexed PNG plus cycles.json.
+	if (argc >= 2) {
+		if (!scumm_stricmp(argv[1], "on")) {
+			_vm->_hdDumpEnabled = true;
+			debugPrintf("HD room dump on room-entry: ENABLED.\n");
+		} else if (!scumm_stricmp(argv[1], "off")) {
+			_vm->_hdDumpEnabled = false;
+			debugPrintf("HD room dump on room-entry: DISABLED.\n");
+		} else {
+			debugPrintf("Usage: dumphd [on|off]   (no argument dumps the current room)\n");
+		}
+		return true;
+	}
+
+	if (_vm->_hdScale <= 1) {
+		debugPrintf("HD dump is only available for the HD target (MI1/MI2 VGA DOS).\n");
+		return true;
+	}
+
+	_vm->dumpRoomBackgroundHD();
+	debugPrintf("Dumped current room %d -> dump/room_%02d.png (+ cycles.json)\n",
+				_vm->_currentRoom, _vm->_currentRoom);
+	return true;
 }
 
 } // End of namespace Scumm

@@ -76,6 +76,8 @@ private:
 
 	bool Cmd_ResetCursors(int argc, const char **argv);
 
+	bool Cmd_DumpHD(int argc, const char **argv);
+
 	void printBox(int box);
 	void drawBox(int box, int color);
 	void drawRect(int x, int y, int width, int height, int color);

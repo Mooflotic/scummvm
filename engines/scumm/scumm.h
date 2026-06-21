@@ -1498,6 +1498,14 @@ protected:
 	// 1 = vanilla output; >1 enlarges the canvas while all logic/composition stay at 320x200.
 	int _hdScale = 1;
 	byte *_hdOutputBuf = nullptr;
+	// Stage 1 (HD dump): read-only extraction of room backgrounds as indexed PNGs plus
+	// palette-cycling ranges. Off by default; toggled via the "dumphd" debug console command.
+	struct HdCycleDump {
+		int roomId;
+		Common::Array<Common::Point> ranges;
+	};
+	bool _hdDumpEnabled = false;
+	Common::Array<HdCycleDump> _hdDumpCycles;
 	bool _enableEGADithering = false;
 	bool _supportsEGADithering = false;
 	bool _enableSegaShadowMode = false;
@@ -1506,6 +1514,12 @@ protected:
 	void updateDirtyScreen(VirtScreenNumber slot);
 	void drawStripToScreen(VirtScreen *vs, int x, int width, int top, int bottom);
 	void blitScaledToScreen(const byte *src, int srcPitch, int x, int y, int width, int height);
+
+	// Stage 1 (HD dump): read-only side-channel, see hd_dump.cpp.
+	void dumpRoomBackgroundHD();
+	bool writeIndexedPng(const Common::String &path, const byte *idx, int w, int h, int pitch, const byte *palette);
+	bool ensureDumpDir();
+	void writeCyclesJson();
 
 	void mac_markScreenAsDirty(int x, int y, int w, int h);
 	void mac_drawStripToScreen(VirtScreen *vs, int top, int x, int y, int width, int height);

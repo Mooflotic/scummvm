@@ -314,3 +314,14 @@ __pycache__/
 #Ignore Claude instruction files
 CLAUDE.md
 .claude
+
+#Monkey Island HD porting: derived copyright assets (game data, dumps, upscaled output)
+/dump/
+/hd/
+/cycles.json
+*.000
+*.001
+*.lfl
+*.LFL
+*.lec
+*.LEC

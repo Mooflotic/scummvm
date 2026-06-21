@@ -366,6 +366,11 @@ public:
 	void drawBitmap(const byte *ptr, VirtScreen *vs, int x, int y, const int width, const int height,
 	                int stripnr, int numstrip, byte flag);
 
+	// Stage 1 (HD dump): decode the whole room background (IM00/SMAP) into a standalone
+	// CLUT8 buffer at full room size, read-only. Does not touch any real VirtScreen,
+	// dirty ranges or z-plane masks.
+	void drawBitmapToBuffer(const byte *ptr, byte *dst, int dstPitch, int roomWidth, int roomHeight);
+
 #ifdef ENABLE_HE
 	void drawBMAPBg(const byte *ptr, VirtScreen *vs);
 	void drawBMAPObject(const byte *ptr, VirtScreen *vs, int obj, int x, int y, int w, int h);

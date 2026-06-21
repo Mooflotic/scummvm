@@ -298,6 +298,10 @@ void ScummEngine::startScene(int room, Actor *a, int objectNr) {
 			_system->setFeatureState(OSystem::kFeatureVirtualKeyboard, true);
 	}
 
+	// Stage 1 (HD dump): when enabled via the "dumphd" debug command, extract this room's
+	// background. Read-only side-channel; no effect on rendering or gameplay.
+	if (_hdDumpEnabled)
+		dumpRoomBackgroundHD();
 }
 
 /**

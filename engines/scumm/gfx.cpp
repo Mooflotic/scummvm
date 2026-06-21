@@ -2481,6 +2481,33 @@ void Gdi::drawBitmap(const byte *ptr, VirtScreen *vs, int x, const int y, const 
 	}
 }
 
+void Gdi::drawBitmapToBuffer(const byte *ptr, byte *dst, int dstPitch, int roomWidth, int roomHeight) {
+	const byte *smap_ptr;
+	if ((_vm->_game.features & GF_SMALL_HEADER) || _vm->_game.version == 8)
+		smap_ptr = ptr;
+	else
+		smap_ptr = _vm->findResource(MKTAG('S', 'M', 'A', 'P'), ptr);
+
+	if (!smap_ptr)
+		return;
+
+	// Minimal stand-in VirtScreen: drawStrip() only reads pitch/number/format and writes
+	// into the dstPtr we pass, so we never touch a real screen buffer here.
+	VirtScreen fakeVs;
+	fakeVs.clear();
+	fakeVs.number = kMainVirtScreen;
+	fakeVs.w = roomWidth;
+	fakeVs.h = roomHeight;
+	fakeVs.pitch = dstPitch;
+	fakeVs.format = Graphics::PixelFormat::createFormatCLUT8();
+
+	const int numStrips = roomWidth / 8;
+	prepareDrawBitmap(ptr, &fakeVs, 0, 0, roomWidth, roomHeight, 0, numStrips);
+
+	for (int s = 0; s < numStrips; ++s)
+		drawStrip(dst + s * 8, &fakeVs, s, 0, 8, roomHeight, s, smap_ptr);
+}
+
 bool Gdi::drawStrip(byte *dstPtr, VirtScreen *vs, int x, int y, const int width, const int height,
 					int stripnr, const byte *smap_ptr) {
 	// Do some input verification and make sure the strip/strip offset
