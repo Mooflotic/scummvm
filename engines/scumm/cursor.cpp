@@ -1290,9 +1290,10 @@ void ScummEngine_v5::setBuiltinCursor(int idx) {
 		memset(_grabbedCursor, 0xFF, sizeof(_grabbedCursor));
 	}
 
-	int sclW = (_renderMode == Common::kRenderHercA || _renderMode == Common::kRenderHercG || _enableEGADithering) ? 2 : _textSurfaceMultiplier;
-	int sclH = (_renderMode == Common::kRenderHercA || _renderMode == Common::kRenderHercG) ? 1 : (_enableEGADithering ? 2 : _textSurfaceMultiplier);
+	int sclW = (_renderMode == Common::kRenderHercA || _renderMode == Common::kRenderHercG || _enableEGADithering) ? 2 : (_textSurfaceMultiplier * _hdScale);
+	int sclH = (_renderMode == Common::kRenderHercA || _renderMode == Common::kRenderHercG) ? 1 : (_enableEGADithering ? 2 : (_textSurfaceMultiplier * _hdScale));
 	int sclW2 = _outputPixelFormat.bytesPerPixel * sclW;
+	int rowBytes = 16 * sclW2;
 
 	_cursor.hotspotX = _cursorHotspots[2 * _currentCursor] * sclW;
 	_cursor.hotspotY = _cursorHotspots[2 * _currentCursor + 1] * sclH;
@@ -1302,17 +1303,19 @@ void ScummEngine_v5::setBuiltinCursor(int idx) {
 	for (i = 0; i < 16; i++) {
 		for (j = 0; j < 16; j++) {
 			if (src[i] & (1 << j)) {
-				byte *dst1 = _grabbedCursor + 16 * sclW2 * i * sclH + (15 - j) * sclW2;
-				byte *dst2 = (sclH == 2) ? dst1 + 16 * sclW2 : dst1;
-				if (_outputPixelFormat.bytesPerPixel == 2) {
-					for (int b = 0; b < sclW; b++) {
-						*((uint16 *)dst1) = *((uint16 *)dst2) = color;
-						dst1 += 2;
-						dst2 += 2;
+				// Replicate each source pixel into an sclW x sclH block (nearest scaling).
+				byte *rowStart = _grabbedCursor + rowBytes * (i * sclH) + (15 - j) * sclW2;
+				for (int yy = 0; yy < sclH; yy++) {
+					byte *dst = rowStart + yy * rowBytes;
+					if (_outputPixelFormat.bytesPerPixel == 2) {
+						for (int b = 0; b < sclW; b++) {
+							*((uint16 *)dst) = color;
+							dst += 2;
+						}
+					} else {
+						for (int b = 0; b < sclW; b++)
+							*dst++ = color;
 					}
-				} else {
-					for (int b = 0; b < sclW; b++)
-						*dst1++ = *dst2++ = color;
 				}
 			}
 		}

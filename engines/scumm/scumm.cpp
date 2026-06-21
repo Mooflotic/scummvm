@@ -526,6 +526,7 @@ ScummEngine::~ScummEngine() {
 	free(_arraySlot);
 
 	free(_compositeBuf);
+	free(_hdOutputBuf);
 	free(_hercCGAScaleBuf);
 	free(_16BitPalette);
 
@@ -1449,8 +1450,16 @@ Common::Error ScummEngine::init() {
 			screenHeight *= 2;
 			screenHeight += 2 * 2 * _macScreenDrawOffset;
 		} else {
-			screenWidth *= _textSurfaceMultiplier;
-			screenHeight *= _textSurfaceMultiplier;
+			// Stage 0: enable the HD canvas (integer nearest upscale, logic stays 320x200)
+			// for MI1/MI2 VGA DOS only. Every other game/mode keeps _hdScale == 1.
+			if (_game.version == 5 && _game.platform == Common::kPlatformDOS &&
+				(_game.id == GID_MONKEY || _game.id == GID_MONKEY2) &&
+				!(_game.features & GF_16BIT_COLOR) &&
+				(_renderMode == Common::kRenderDefault || _renderMode == Common::kRenderVGA)) {
+				_hdScale = 4;
+			}
+			screenWidth *= _textSurfaceMultiplier * _hdScale;
+			screenHeight *= _textSurfaceMultiplier * _hdScale;
 		}
 
 		if (_game.features & GF_16BIT_COLOR
@@ -1784,6 +1793,12 @@ void ScummEngine::setupScumm(const Common::Path &macResourceFile) {
 
 	free(_compositeBuf);
 	_compositeBuf = (byte *)malloc(_screenWidth * _textSurfaceMultiplier * _screenHeight * _textSurfaceMultiplier * _outputPixelFormat.bytesPerPixel);
+
+	// Stage 0: output buffer for the final integer nearest upscale (only when the HD canvas is on).
+	free(_hdOutputBuf);
+	_hdOutputBuf = nullptr;
+	if (_hdScale > 1)
+		_hdOutputBuf = (byte *)malloc((size_t)_screenWidth * _hdScale * _screenHeight * _hdScale * _outputPixelFormat.bytesPerPixel);
 
 	// MI2 NI DOS Demo, load demo.rec playback file if present
 	if ((_game.id == GID_MONKEY2) && (_game.features & GF_DEMO) && (_game.platform == Common::kPlatformDOS) && !ConfMan.getBool("disable_mi2_ni_demo"))

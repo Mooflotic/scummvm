@@ -249,6 +249,10 @@ void ScummEngine::parseEvent(Common::Event event) {
 		} else if ((_textSurfaceMultiplier == 2 || _macScreen) || _renderMode == Common::kRenderCGA_BW || _enableEGADithering) {
 			_mouse.x >>= 1;
 			_mouse.y >>= 1;
+		} else if (_hdScale > 1) {
+			// Stage 0: events arrive in the upscaled canvas space; map them back to 320x200.
+			_mouse.x /= _hdScale;
+			_mouse.y /= _hdScale;
 		}
 
 		if (_useMacScreenCorrectHeight && _macScreen) {

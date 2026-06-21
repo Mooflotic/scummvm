@@ -1494,6 +1494,10 @@ protected:
 	// Screen rendering
 	byte *_compositeBuf;
 	byte *_hercCGAScaleBuf = nullptr;
+	// HD canvas (Stage 0): integer nearest upscale factor applied as the final blit step.
+	// 1 = vanilla output; >1 enlarges the canvas while all logic/composition stay at 320x200.
+	int _hdScale = 1;
+	byte *_hdOutputBuf = nullptr;
 	bool _enableEGADithering = false;
 	bool _supportsEGADithering = false;
 	bool _enableSegaShadowMode = false;
@@ -1501,6 +1505,7 @@ protected:
 	virtual void drawDirtyScreenParts();
 	void updateDirtyScreen(VirtScreenNumber slot);
 	void drawStripToScreen(VirtScreen *vs, int x, int width, int top, int bottom);
+	void blitScaledToScreen(const byte *src, int srcPitch, int x, int y, int width, int height);
 
 	void mac_markScreenAsDirty(int x, int y, int w, int h);
 	void mac_drawStripToScreen(VirtScreen *vs, int top, int x, int y, int width, int height);

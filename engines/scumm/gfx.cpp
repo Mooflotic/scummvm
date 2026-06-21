@@ -814,10 +814,54 @@ void ScummEngine::drawStripToScreen(VirtScreen *vs, int x, int width, int top, i
 		// video buffer to screen with the following routine, because for newer games we
 		// need the text overlay to be already stamped on top of the buffer.
 		mac_drawBufferToScreen((const byte *)src, pitch, x, y, width, height);
+	} else if (_hdScale > 1) {
+		// Stage 0: integer nearest upscale of the fully composed native frame.
+		blitScaledToScreen((const byte *)src, pitch, x, y, width, height);
 	} else {
 		// Finally blit the whole thing to the screen
 		_system->copyRectToScreen(src, pitch, x, y, width, height);
 	}
+}
+
+// Stage 0: take a region already composed at native (320x200) resolution and blit it to the
+// real screen upscaled by an integer factor (_hdScale) using nearest sampling. The whole frame
+// (game + text/charset + verb/inventory UI) is scaled together as the very last step, so the
+// result is pixel-identical to the vanilla output, just on a larger canvas. Coordinates and
+// dimensions passed in are in native space; they are multiplied by _hdScale here.
+void ScummEngine::blitScaledToScreen(const byte *src, int srcPitch, int x, int y, int width, int height) {
+	const int s = _hdScale;
+	const int bpp = _outputPixelFormat.bytesPerPixel;
+	const int dstPitch = width * s * bpp;
+	byte *const dstBase = _hdOutputBuf;
+
+	for (int sy = 0; sy < height; ++sy) {
+		const byte *srcRow = src + sy * srcPitch;
+		byte *dstRow = dstBase + (sy * s) * dstPitch;
+
+		// Build the first scaled row by replicating each source pixel s times horizontally.
+		if (bpp == 2) {
+			const uint16 *s16 = (const uint16 *)srcRow;
+			uint16 *d16 = (uint16 *)dstRow;
+			for (int sx = 0; sx < width; ++sx) {
+				const uint16 px = s16[sx];
+				for (int k = 0; k < s; ++k)
+					*d16++ = px;
+			}
+		} else {
+			byte *d = dstRow;
+			for (int sx = 0; sx < width; ++sx) {
+				const byte px = srcRow[sx];
+				for (int k = 0; k < s; ++k)
+					*d++ = px;
+			}
+		}
+
+		// Replicate the finished row s-1 more times vertically.
+		for (int k = 1; k < s; ++k)
+			memcpy(dstRow + k * dstPitch, dstRow, dstPitch);
+	}
+
+	_system->copyRectToScreen(dstBase, dstPitch, x * s, y * s, width * s, height * s);
 }
 
 const byte *ScummEngine::postProcessDOSGraphics(VirtScreen *vs, int &pitch, int &x, int &y, int &width, int &height) const {
@@ -4813,12 +4857,15 @@ void ScummEngine::scrollEffect(int dir) {
 	if (m == 1 && _game.platform == Common::kPlatformMacintosh && _macScreen)
 		m = 2;
 
+	// Stage 0: the scroll happens on the real screen, which is _hdScale times larger.
+	int sc = m * _hdScale;
+
 	switch (dir) {
 	case 0:
 		//up
 		y = 1 + step;
 		while (y < vs->h) {
-			moveScreen(0, -step * m, vs->h * m);
+			moveScreen(0, -step * sc, vs->h * sc);
 #ifndef DISABLE_TOWNS_DUAL_LAYER_MODE
 			if (_townsScreen) {
 				towns_drawStripToScreen(vs, 0, vs->topline + vs->h - step, 0, y - step, vs->w, step);
@@ -4840,7 +4887,10 @@ void ScummEngine::scrollEffect(int dir) {
 						src = ditherVGAtoEGA(vsPitch, tx, ty, wd, ht);
 					}
 
-					_system->copyRectToScreen(src, vsPitch * m, tx, ty * m, wd, ht * m);
+					if (_hdScale > 1)
+						blitScaledToScreen(src, vsPitch, tx, ty, wd, ht);
+					else
+						_system->copyRectToScreen(src, vsPitch * m, tx, ty * m, wd, ht * m);
 				}
 			}
 
@@ -4852,7 +4902,7 @@ void ScummEngine::scrollEffect(int dir) {
 		// down
 		y = 1 + step;
 		while (y < vs->h) {
-			moveScreen(0, step * m, vs->h * m);
+			moveScreen(0, step * sc, vs->h * sc);
 #ifndef DISABLE_TOWNS_DUAL_LAYER_MODE
 			if (_townsScreen) {
 				towns_drawStripToScreen(vs, 0, vs->topline, 0, vs->h - y, vs->w, step);
@@ -4874,7 +4924,10 @@ void ScummEngine::scrollEffect(int dir) {
 						src = ditherVGAtoEGA(vsPitch, tx, ty, wd, ht);
 					}
 
-					_system->copyRectToScreen(src, vsPitch * m, 0, 0, wd * m, ht * m);
+					if (_hdScale > 1)
+						blitScaledToScreen(src, vsPitch, 0, 0, wd, ht);
+					else
+						_system->copyRectToScreen(src, vsPitch * m, 0, 0, wd * m, ht * m);
 				}
 			}
 
@@ -4886,7 +4939,7 @@ void ScummEngine::scrollEffect(int dir) {
 		// left
 		x = 1 + step;
 		while (x < vs->w) {
-			moveScreen(-step * m, 0, vs->h * m);
+			moveScreen(-step * sc, 0, vs->h * sc);
 #ifndef DISABLE_TOWNS_DUAL_LAYER_MODE
 			if (_townsScreen) {
 				towns_drawStripToScreen(vs, vs->w - step, vs->topline, x - step, vs->topline, step, vs->h);
@@ -4911,7 +4964,10 @@ void ScummEngine::scrollEffect(int dir) {
 						src = ditherVGAtoEGA(vsPitch, tx, ty, wd, ht);
 					}
 
-					_system->copyRectToScreen(src, vsPitch * m, tx * m, 0, wd * m, ht * m);
+					if (_hdScale > 1)
+						blitScaledToScreen(src, vsPitch, tx, 0, wd, ht);
+					else
+						_system->copyRectToScreen(src, vsPitch * m, tx * m, 0, wd * m, ht * m);
 				}
 			}
 			waitForTimer(delay, true);
@@ -4922,7 +4978,7 @@ void ScummEngine::scrollEffect(int dir) {
 		// right
 		x = 1 + step;
 		while (x < vs->w) {
-			moveScreen(step * m, 0, vs->h * m);
+			moveScreen(step * sc, 0, vs->h * sc);
 #ifndef DISABLE_TOWNS_DUAL_LAYER_MODE
 			if (_townsScreen) {
 				towns_drawStripToScreen(vs, 0, vs->topline, vs->w - x, vs->topline, step, vs->h);
@@ -4947,7 +5003,10 @@ void ScummEngine::scrollEffect(int dir) {
 						src = ditherVGAtoEGA(vsPitch, tx, ty, wd, ht);
 					}
 
-					_system->copyRectToScreen(src, vsPitch * m, 0, 0, wd * m, ht * m);
+					if (_hdScale > 1)
+						blitScaledToScreen(src, vsPitch, 0, 0, wd, ht);
+					else
+						_system->copyRectToScreen(src, vsPitch * m, 0, 0, wd * m, ht * m);
 				}
 			}
 
