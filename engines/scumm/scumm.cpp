@@ -1452,9 +1452,11 @@ Common::Error ScummEngine::init() {
 		} else {
 			// Stage 0: enable the HD canvas (integer nearest upscale, logic stays 320x200)
 			// for MI1/MI2 VGA DOS only. Every other game/mode keeps _hdScale == 1.
-			if (_game.version == 5 && _game.platform == Common::kPlatformDOS &&
-				(_game.id == GID_MONKEY || _game.id == GID_MONKEY2) &&
-				!(_game.features & GF_16BIT_COLOR) &&
+			// Note: MI1 floppy VGA is GID_MONKEY_VGA / SCUMM v4, MI1 CD is GID_MONKEY / v5,
+			// MI2 is GID_MONKEY2 / v5; the EGA build (GID_MONKEY_EGA, GF_16COLOR) is excluded.
+			if (_game.platform == Common::kPlatformDOS &&
+				(_game.id == GID_MONKEY || _game.id == GID_MONKEY_VGA || _game.id == GID_MONKEY2) &&
+				!(_game.features & GF_16BIT_COLOR) && !(_game.features & GF_16COLOR) &&
 				(_renderMode == Common::kRenderDefault || _renderMode == Common::kRenderVGA)) {
 				_hdScale = 4;
 			}
